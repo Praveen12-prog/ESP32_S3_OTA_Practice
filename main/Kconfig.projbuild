@@ -1,0 +1,36 @@
+
+menu "OTA Practice Configuration"
+
+    config PRACTICE_WIFI_SSID
+        string "WiFi SSID"
+        default "YOUR_WIFI_NAME"
+
+    config PRACTICE_WIFI_PASSWORD
+        string "WiFi Password"
+        default "YOUR_WIFI_PASSWORD"
+
+    config PRACTICE_OTA_URL
+        string "Firmware Upgrade URL"
+        default "http://192.168.1.100:8000/firmware.bin"
+
+    config PRACTICE_OTA_INTERVAL
+        int "OTA check interval in seconds"
+        range 10 3600
+        default 30
+
+    config PRACTICE_RGB_GPIO
+        int "Onboard RGB LED GPIO"
+        range 0 48
+        default 48
+
+    config PRACTICE_RGB_BRIGHTNESS
+        int "RGB LED brightness"
+        range 1 255
+        default 40
+
+    config PRACTICE_NVS_INTERVAL
+        int "NVS save interval in seconds"
+        range 10 3600
+        default 10
+
+endmenu
