@@ -19,4 +19,7 @@ idf_component_register(
         app_update
         esp_app_format
         led_strip
+
+    PRIV_REQUIRES
+        mbedtls
 )

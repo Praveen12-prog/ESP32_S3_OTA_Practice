@@ -31,8 +31,8 @@
 #define BRIGHTNESS CONFIG_PRACTICE_RGB_BRIGHTNESS
 
 #define LED_RED         0
-#define LED_GREEN       0
-#define LED_BLUE        BRIGHTNESS
+#define LED_GREEN       BRIGHTNESS
+#define LED_BLUE        0
 
 #define LED_BLINK_DELAY 200
 

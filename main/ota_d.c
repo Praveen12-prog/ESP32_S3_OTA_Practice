@@ -9,6 +9,7 @@
 #include "esp_log.h"
 #include "esp_err.h"
 #include "esp_system.h"
+#include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_https_ota.h"
 #include "esp_ota_ops.h"
@@ -119,6 +120,7 @@ static esp_err_t check_and_update_firmware(void)
     // };
     esp_http_client_config_t http_config = {
         .url = OTA_URL,
+        .crt_bundle_attach = esp_crt_bundle_attach,
         .event_handler = http_event_handler,
         .timeout_ms = 10000,
         .keep_alive_enable = true,
