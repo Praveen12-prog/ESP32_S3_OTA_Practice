@@ -1,4 +1,3 @@
-
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -18,8 +17,8 @@
 
 #include "ota_d.h"
 #include "wifi_dnkk.h"
-
 #define TAG "OTA_D"
+#define OTA_URL "https://praveen-karbanbucket.s3.us-east-1.amazonaws.com/ESP32_S3_OTA_Practice.bin"
 
 atomic_bool is_ota_running = false;
 
@@ -112,8 +111,14 @@ static esp_err_t check_and_update_firmware(void)
 
     // HTTP configuration
 
+    // esp_http_client_config_t http_config = {
+    //     .url = CONFIG_PRACTICE_OTA_URL,
+    //     .event_handler = http_event_handler,
+    //     .timeout_ms = 10000,
+    //     .keep_alive_enable = true,
+    // };
     esp_http_client_config_t http_config = {
-        .url = CONFIG_PRACTICE_OTA_URL,
+        .url = OTA_URL,
         .event_handler = http_event_handler,
         .timeout_ms = 10000,
         .keep_alive_enable = true,

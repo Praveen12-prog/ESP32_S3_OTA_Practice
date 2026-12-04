@@ -15,6 +15,9 @@
 
 #define TAG "WIFI"
 
+#define WIFI_SSID "Praveen_Laptop"
+#define WIFI_PASS "Praveen12345"
+
 #define WIFI_CONNECTED_BIT BIT0
 
 static EventGroupHandle_t wifi_event_group;
@@ -164,9 +167,14 @@ esp_err_t wifi_init_sta(void)
     // WiFi credentials
 
     wifi_config_t wifi_config = {
+        // .sta = {
+        //     .ssid = CONFIG_PRACTICE_WIFI_SSID,
+        //     .password = CONFIG_PRACTICE_WIFI_PASSWORD,
+        //     .threshold.authmode = WIFI_AUTH_WPA2_PSK,
+        // },
         .sta = {
-            .ssid = CONFIG_PRACTICE_WIFI_SSID,
-            .password = CONFIG_PRACTICE_WIFI_PASSWORD,
+            .ssid = WIFI_SSID,
+            .password = WIFI_PASS,
             .threshold.authmode = WIFI_AUTH_WPA2_PSK,
         },
     };

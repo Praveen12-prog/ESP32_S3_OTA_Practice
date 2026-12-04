@@ -1,4 +1,3 @@
-
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -14,7 +13,6 @@
 #include "esp_wifi.h"
 #include "esp_ota_ops.h"
 #include "esp_app_desc.h"
-
 #include "nvs_flash.h"
 #include "nvs.h"
 #include "sdkconfig.h"
@@ -33,10 +31,10 @@
 #define BRIGHTNESS CONFIG_PRACTICE_RGB_BRIGHTNESS
 
 #define LED_RED         0
-#define LED_GREEN       BRIGHTNESS
-#define LED_BLUE        0
+#define LED_GREEN       0
+#define LED_BLUE        BRIGHTNESS
 
-#define LED_BLINK_DELAY 1000
+#define LED_BLINK_DELAY 200
 
 #define NVS_SAVE_INTERVAL \
     (CONFIG_PRACTICE_NVS_INTERVAL * 1000)

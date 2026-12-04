@@ -3,15 +3,15 @@ menu "OTA Practice Configuration"
 
     config PRACTICE_WIFI_SSID
         string "WiFi SSID"
-        default "YOUR_WIFI_NAME"
+        default "Praveen12"
 
     config PRACTICE_WIFI_PASSWORD
         string "WiFi Password"
-        default "YOUR_WIFI_PASSWORD"
+        default "Praveen89"
 
     config PRACTICE_OTA_URL
         string "Firmware Upgrade URL"
-        default "http://192.168.1.100:8000/firmware.bin"
+        default "http://10.116.135.200:8000/firmware.bin"
 
     config PRACTICE_OTA_INTERVAL
         int "OTA check interval in seconds"
