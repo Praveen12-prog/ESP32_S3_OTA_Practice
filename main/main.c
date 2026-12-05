@@ -9,7 +9,7 @@
 
 #include "esp_log.h"
 #include "esp_err.h"
-#include "esp_system.h"
+#include "esp_random.h"
 #include "esp_wifi.h"
 #include "esp_ota_ops.h"
 #include "esp_app_desc.h"
@@ -30,11 +30,11 @@
 
 #define BRIGHTNESS CONFIG_PRACTICE_RGB_BRIGHTNESS
 
-#define LED_RED         0
-#define LED_GREEN       BRIGHTNESS
+#define LED_RED         BRIGHTNESS
+#define LED_GREEN       0
 #define LED_BLUE        0
 
-#define LED_BLINK_DELAY 200
+#define LED_BLINK_DELAY 100
 
 #define NVS_SAVE_INTERVAL \
     (CONFIG_PRACTICE_NVS_INTERVAL * 1000)
@@ -323,6 +323,54 @@ static void print_firmware_info(void)
 }
 
 
+static void check_ota_rollback(void)
+{
+    const char *tag = "ROLLBACK";
+
+    const esp_partition_t *running_partition = esp_ota_get_running_partition();
+    esp_ota_img_states_t ota_state;
+    esp_err_t err = esp_ota_get_state_partition(running_partition, &ota_state);
+    if (err != ESP_OK)
+    {
+        ESP_LOGW(tag, "Cannot get OTA state: %s", esp_err_to_name(err));
+        return;
+    }
+
+    ESP_LOGI(tag, "Current OTA state for %s: 0x%08x",
+             running_partition->label, (unsigned int)ota_state);
+    if (ota_state != ESP_OTA_IMG_PENDING_VERIFY)
+    {
+        ESP_LOGI(tag, "No pending firmware validation");
+        return;
+    }
+
+    ESP_LOGI(tag, "New firmware requires validation");
+    uint32_t random_number = (esp_random() % 10) + 1;
+    ESP_LOGI(tag, "Generated random number: %" PRIu32, random_number);
+
+    if (random_number % 2 != 0)
+    {
+        ESP_LOGW(tag, "Odd number detected. Rejecting new firmware and rolling back");
+        err = esp_ota_mark_app_invalid_rollback_and_reboot();
+
+        // Reached only if rollback fails.
+        ESP_LOGE(tag, "Rollback failed: %s", esp_err_to_name(err));
+        return;
+    }
+
+    ESP_LOGI(tag, "Even number detected");
+    err = esp_ota_mark_app_valid_cancel_rollback();
+    if (err == ESP_OK)
+    {
+        ESP_LOGI(tag, "Firmware permanently accepted");
+    }
+    else
+    {
+        ESP_LOGE(tag, "Validation failed: %s", esp_err_to_name(err));
+    }
+}
+
+
 // =====================================
 // Main application
 // =====================================
@@ -330,7 +378,7 @@ static void print_firmware_info(void)
 void app_main(void)
 {
     ESP_LOGI(TAG, "Application starting");
-
+    check_ota_rollback();
 
     // STEP 1: Initialize RGB LED
 
@@ -366,16 +414,10 @@ void app_main(void)
         0
     );
 
-    ESP_ERROR_CHECK(
-        wifi_init_sta()
-    );
-
+    ESP_ERROR_CHECK(wifi_init_sta());
 
     // Disable WiFi power saving
-
-    ESP_ERROR_CHECK(
-        esp_wifi_set_ps(WIFI_PS_NONE)
-    );
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
 
 
     // Cyan indicates WiFi connected

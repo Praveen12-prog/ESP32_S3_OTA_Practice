@@ -336,6 +336,20 @@ static esp_err_t check_and_update_firmware(void)
 
     ESP_LOGI(TAG, "OTA update successful");
 
+    const esp_partition_t *boot_partition = esp_ota_get_boot_partition();
+    esp_ota_img_states_t boot_state;
+    esp_err_t state_result = esp_ota_get_state_partition(boot_partition, &boot_state);
+    if (state_result == ESP_OK)
+    {
+        ESP_LOGI(TAG, "Next boot OTA state for %s: 0x%08x",
+                 boot_partition->label, (unsigned int)boot_state);
+    }
+    else
+    {
+        ESP_LOGW(TAG, "Next boot OTA state unavailable: %s",
+                 esp_err_to_name(state_result));
+    }
+
     ESP_LOGI(TAG,
              "New firmware version: %s",
              new_app_info.version);
