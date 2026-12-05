@@ -10,13 +10,13 @@
 #define TAG "RGB_LED"
 
 #define RGB_LED_GPIO CONFIG_PRACTICE_RGB_GPIO
-#define RGB_LED_COUNT 1
+#define RGB_LED_COUNT 6
 
 static led_strip_handle_t led_strip = NULL;
 
 
 // =====================================
-// Initialize onboard RGB LED
+// Initialize onboard RGB LED strip
 // =====================================
 
 void rgb_led_init(void)
@@ -33,7 +33,7 @@ void rgb_led_init(void)
     led_strip_rmt_config_t rmt_config = {
         .clk_src = RMT_CLK_SRC_DEFAULT,
         .resolution_hz = 10 * 1000 * 1000,
-        .mem_block_symbols = 64,
+        .mem_block_symbols = 0,
         .flags.with_dma = false,
     };
 
@@ -50,8 +50,8 @@ void rgb_led_init(void)
     );
 
     ESP_LOGI(TAG,
-             "RGB LED initialized on GPIO %d",
-             RGB_LED_GPIO);
+             "RGB strip initialized with %d LEDs on GPIO %d",
+             RGB_LED_COUNT, RGB_LED_GPIO);
 }
 
 
@@ -65,15 +65,10 @@ void rgb_led_set_color(
     uint8_t blue
 )
 {
-    ESP_ERROR_CHECK(
-        led_strip_set_pixel(
-            led_strip,
-            0,
-            red,
-            green,
-            blue
-        )
-    );
+    for (uint32_t index = 0; index < RGB_LED_COUNT; index++)
+    {
+        ESP_ERROR_CHECK(led_strip_set_pixel(led_strip, index, red, green, blue));
+    }
 
     ESP_ERROR_CHECK(
         led_strip_refresh(led_strip)

@@ -19,9 +19,9 @@ menu "OTA Practice Configuration"
         default 30
 
     config PRACTICE_RGB_GPIO
-        int "Onboard RGB LED GPIO"
+        int "Onboard RGB strip data GPIO"
         range 0 48
-        default 48
+        default 38
 
     config PRACTICE_RGB_BRIGHTNESS
         int "RGB LED brightness"

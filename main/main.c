@@ -3,13 +3,13 @@
 #include <stdbool.h>
 #include <inttypes.h>
 #include <stdatomic.h>
+#include <unistd.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
 #include "esp_log.h"
 #include "esp_err.h"
-#include "esp_random.h"
 #include "esp_wifi.h"
 #include "esp_ota_ops.h"
 #include "esp_app_desc.h"
@@ -323,6 +323,49 @@ static void print_firmware_info(void)
 }
 
 
+static int read_ota_test_number(void)
+{
+    char input[3];
+    size_t length = 0;
+
+    printf("Enter a number from 1 to 10, then press Enter: ");
+    fflush(stdout);
+
+    while (true)
+    {
+        char character;
+        if (read(STDIN_FILENO, &character, 1) != 1)
+        {
+            vTaskDelay(pdMS_TO_TICKS(20));
+            continue;
+        }
+
+        if (character == '\r' || character == '\n')
+        {
+            if (length == 0)
+            {
+                continue;
+            }
+            if (length == 1 && input[0] >= '1' && input[0] <= '9')
+            {
+                return input[0] - '0';
+            }
+            if (length == 2 && input[0] == '1' && input[1] == '0')
+            {
+                return 10;
+            }
+
+            printf("\nInvalid input. Enter a number from 1 to 10: ");
+            fflush(stdout);
+            length = 0;
+        }
+        else if (length < sizeof(input))
+        {
+            input[length++] = character;
+        }
+    }
+}
+
 static void check_ota_rollback(void)
 {
     const char *tag = "ROLLBACK";
@@ -345,10 +388,11 @@ static void check_ota_rollback(void)
     }
 
     ESP_LOGI(tag, "New firmware requires validation");
-    uint32_t random_number = (esp_random() % 10) + 1;
-    ESP_LOGI(tag, "Generated random number: %" PRIu32, random_number);
+    int number = read_ota_test_number();
+    printf("\n");
+    ESP_LOGI(tag, "Entered number: %d", number);
 
-    if (random_number % 2 != 0)
+    if (number % 2 != 0)
     {
         ESP_LOGW(tag, "Odd number detected. Rejecting new firmware and rolling back");
         err = esp_ota_mark_app_invalid_rollback_and_reboot();
