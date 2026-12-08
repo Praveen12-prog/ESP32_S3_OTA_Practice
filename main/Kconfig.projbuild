@@ -9,14 +9,13 @@ menu "OTA Practice Configuration"
         string "WiFi Password"
         default "Praveen89"
 
-    config PRACTICE_OTA_URL
-        string "Firmware Upgrade URL"
-        default "http://10.116.135.200:8000/firmware.bin"
+    config PRACTICE_MQTT_THING_NAME
+        string "AWS IoT Thing name"
+        default "Rollback-TestThing"
 
-    config PRACTICE_OTA_INTERVAL
-        int "OTA check interval in seconds"
-        range 10 3600
-        default 30
+    config PRACTICE_MQTT_BROKER_URI
+        string "AWS IoT broker URI"
+        default "mqtts://a3665yw2vpsqub-ats.iot.ap-south-1.amazonaws.com"
 
     config PRACTICE_RGB_GPIO
         int "Onboard RGB strip data GPIO"
@@ -32,5 +31,9 @@ menu "OTA Practice Configuration"
         int "NVS save interval in seconds"
         range 10 3600
         default 10
+
+    config PRACTICE_PERIODIC_LOGS
+        bool "Show periodic LED, version, and NVS logs"
+        default n
 
 endmenu

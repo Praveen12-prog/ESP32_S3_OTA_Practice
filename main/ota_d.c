@@ -2,8 +2,10 @@
 #include <string.h>
 #include <stdint.h>
 #include <stdatomic.h>
+#include <stdlib.h>
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 
 #include "esp_log.h"
@@ -14,14 +16,15 @@
 #include "esp_https_ota.h"
 #include "esp_ota_ops.h"
 #include "esp_app_desc.h"
-#include "sdkconfig.h"
 
+#include "mqtt_ota.h"
 #include "ota_d.h"
 #include "wifi_dnkk.h"
 #define TAG "OTA_D"
-#define OTA_URL "https://praveen-karbanbucket.s3.us-east-1.amazonaws.com/ESP32_S3_OTA_Practice.bin"
+#define OTA_URL_MAX_LENGTH 2047
 
 atomic_bool is_ota_running = false;
+static QueueHandle_t ota_requests;
 
 
 // =====================================
@@ -48,9 +51,8 @@ static esp_err_t http_event_handler(
 
         case HTTP_EVENT_ON_HEADER:
             ESP_LOGD(TAG,
-                     "Header: %s = %s",
-                     evt->header_key,
-                     evt->header_value);
+                     "Header: %s",
+                     evt->header_key);
             break;
 
         case HTTP_EVENT_ON_DATA:
@@ -98,7 +100,7 @@ void print_current_version(void)
 // Check and perform OTA update
 // =====================================
 
-static esp_err_t check_and_update_firmware(void)
+static esp_err_t check_and_update_firmware(const char *url)
 {
     esp_err_t ret;
 
@@ -112,14 +114,8 @@ static esp_err_t check_and_update_firmware(void)
 
     // HTTP configuration
 
-    // esp_http_client_config_t http_config = {
-    //     .url = CONFIG_PRACTICE_OTA_URL,
-    //     .event_handler = http_event_handler,
-    //     .timeout_ms = 10000,
-    //     .keep_alive_enable = true,
-    // };
     esp_http_client_config_t http_config = {
-        .url = OTA_URL,
+        .url = url,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .event_handler = http_event_handler,
         .timeout_ms = 10000,
@@ -133,11 +129,7 @@ static esp_err_t check_and_update_firmware(void)
         .http_config = &http_config,
     };
 
-    ESP_LOGI(TAG, "Checking for firmware update");
-
-    ESP_LOGI(TAG,
-             "Firmware URL: %s",
-             http_config.url);
+    ESP_LOGI(TAG, "Checking firmware from the MQTT command");
 
 
     // STEP 1: Begin OTA session
@@ -209,15 +201,13 @@ static esp_err_t check_and_update_firmware(void)
 
         esp_https_ota_abort(ota_handle);
 
-        return ESP_OK;
+        return ESP_ERR_HTTP_NOT_MODIFIED;
     }
 
 
     // STEP 5: New firmware detected
 
     ESP_LOGI(TAG, "New firmware detected");
-
-    atomic_store(&is_ota_running, true);
 
     const esp_partition_t *update_partition =
         esp_ota_get_next_update_partition(NULL);
@@ -326,13 +316,9 @@ static esp_err_t check_and_update_firmware(void)
                  "OTA finish failed: %s",
                  esp_err_to_name(ret));
 
-        atomic_store(&is_ota_running, false);
-
         return ret;
     }
 
-
-    // STEP 9: Restart ESP32
 
     ESP_LOGI(TAG, "OTA update successful");
 
@@ -354,13 +340,6 @@ static esp_err_t check_and_update_firmware(void)
              "New firmware version: %s",
              new_app_info.version);
 
-    ESP_LOGI(TAG,
-             "Restarting ESP32-S3...");
-
-    vTaskDelay(pdMS_TO_TICKS(1000));
-
-    esp_restart();
-
     return ESP_OK;
 
 
@@ -373,8 +352,6 @@ ota_abort:
         esp_https_ota_abort(ota_handle);
     }
 
-    atomic_store(&is_ota_running, false);
-
     return ret;
 }
 
@@ -383,35 +360,82 @@ ota_abort:
 // FreeRTOS OTA task
 // =====================================
 
-void simple_ota_example_task(void *pvParameter)
+static void ota_worker_task(void *parameter)
 {
-    ESP_LOGI(TAG, "OTA task started");
+    ESP_LOGI(TAG, "Waiting for MQTT OTA commands");
 
     while (1)
     {
-        // Wait for WiFi if disconnected
-
-        wifi_wait_connected();
-
-        esp_err_t ret =
-            check_and_update_firmware();
-
-        if (ret != ESP_OK)
+        char *url;
+        if (xQueueReceive(ota_requests, &url, portMAX_DELAY) != pdPASS)
         {
-            ESP_LOGW(TAG,
-                     "OTA failed. Retrying later");
+            continue;
+        }
+        wifi_wait_connected();
+        esp_err_t err = check_and_update_firmware(url);
+        free(url);
+
+        if (err == ESP_OK)
+        {
+            mqtt_ota_report("OTA Update Success! Rebooting...");
+            ESP_LOGI(TAG, "Restarting ESP32-S3...");
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            esp_restart();
+        }
+        else if (err == ESP_ERR_HTTP_NOT_MODIFIED)
+        {
+            mqtt_ota_report("Already running the same firmware version");
+        }
+        else
+        {
+            ESP_LOGW(TAG, "OTA command failed: %s", esp_err_to_name(err));
+            mqtt_ota_report("OTA Update Failed");
         }
 
         atomic_store(&is_ota_running, false);
-
-        ESP_LOGI(TAG,
-                 "Next OTA check after %d seconds",
-                 CONFIG_PRACTICE_OTA_INTERVAL);
-
-        vTaskDelay(
-            pdMS_TO_TICKS(
-                CONFIG_PRACTICE_OTA_INTERVAL * 1000
-            )
-        );
     }
+}
+
+esp_err_t ota_worker_start(void)
+{
+    ota_requests = xQueueCreate(1, sizeof(char *));
+    if (!ota_requests)
+    {
+        return ESP_ERR_NO_MEM;
+    }
+    if (xTaskCreate(ota_worker_task, "ota_task", 8192, NULL, 6, NULL) != pdPASS)
+    {
+        vQueueDelete(ota_requests);
+        ota_requests = NULL;
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
+esp_err_t ota_request_update(const char *url)
+{
+    if (!url || strnlen(url, OTA_URL_MAX_LENGTH + 1) > OTA_URL_MAX_LENGTH ||
+        strncmp(url, "https://", sizeof("https://") - 1) != 0 ||
+        url[sizeof("https://") - 1] == '\0' || strpbrk(url, " \t\r\n"))
+    {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!ota_requests || atomic_exchange(&is_ota_running, true))
+    {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    char *request = strdup(url);
+    if (!request)
+    {
+        atomic_store(&is_ota_running, false);
+        return ESP_ERR_NO_MEM;
+    }
+    if (xQueueSend(ota_requests, &request, 0) != pdPASS)
+    {
+        free(request);
+        atomic_store(&is_ota_running, false);
+        return ESP_ERR_INVALID_STATE;
+    }
+    return ESP_OK;
 }

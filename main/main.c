@@ -19,6 +19,7 @@
 
 #include "wifi_dnkk.h"
 #include "ota_d.h"
+#include "mqtt_ota.h"
 #include "rgb_led.h"
 
 #define TAG "MAIN_TASK"
@@ -30,11 +31,14 @@
 
 #define BRIGHTNESS CONFIG_PRACTICE_RGB_BRIGHTNESS
 
-#define LED_RED         BRIGHTNESS
-#define LED_GREEN       0
+#define LED_RED         0
+#define LED_GREEN       BRIGHTNESS
 #define LED_BLUE        0
 
 #define LED_BLINK_DELAY 100
+#ifdef CONFIG_PRACTICE_PERIODIC_LOGS
+#define LED_LOG_INTERVAL_MS 2000
+#endif
 
 #define NVS_SAVE_INTERVAL \
     (CONFIG_PRACTICE_NVS_INTERVAL * 1000)
@@ -48,7 +52,11 @@ void while_main_task(void *pvParameter)
 {
     bool led_state = false;
 
+#ifdef CONFIG_PRACTICE_PERIODIC_LOGS
     uint32_t counter = 0;
+    const TickType_t log_interval = pdMS_TO_TICKS(LED_LOG_INTERVAL_MS);
+    TickType_t last_log_tick = xTaskGetTickCount() - log_interval;
+#endif
 
     while (1)
     {
@@ -101,14 +109,19 @@ void while_main_task(void *pvParameter)
             rgb_led_off();
         }
 
+#ifdef CONFIG_PRACTICE_PERIODIC_LOGS
         counter++;
-
-        ESP_LOGI(TAG,
-                 "RGB LED %s | Count: %" PRIu32,
-                 led_state ? "ON" : "OFF",
-                 counter);
-
-        print_current_version();
+        TickType_t now = xTaskGetTickCount();
+        if ((TickType_t)(now - last_log_tick) >= log_interval)
+        {
+            ESP_LOGI(TAG,
+                     "RGB LED %s | Count: %" PRIu32,
+                     led_state ? "ON" : "OFF",
+                     counter);
+            print_current_version();
+            last_log_tick = now;
+        }
+#endif
 
         vTaskDelay(
             pdMS_TO_TICKS(LED_BLINK_DELAY)
@@ -238,9 +251,11 @@ void hour_counter(void *pvParameter)
         {
             counter = next_counter;
 
+#ifdef CONFIG_PRACTICE_PERIODIC_LOGS
             ESP_LOGI(TAG,
                      "NVS counter saved: %" PRId32,
                      counter);
+#endif
         }
         else
         {
@@ -505,18 +520,12 @@ void app_main(void)
     configASSERT(task_result == pdPASS);
 
 
-    // STEP 7: Create OTA task
-
-    task_result = xTaskCreate(
-        simple_ota_example_task,
-        "ota_task",
-        8192,
-        NULL,
-        6,
-        NULL
-    );
-
-    configASSERT(task_result == pdPASS);
+    // STEP 7: Start the OTA worker before MQTT can receive a command
+    ESP_ERROR_CHECK(ota_worker_start());
+    if (xTaskCreate(mqtt_ota_task, "aws_mqtt_start", 4096, NULL, 5, NULL) != pdPASS)
+    {
+        ESP_LOGE(TAG, "Could not create MQTT startup task");
+    }
 
 
     ESP_LOGI(TAG,
