@@ -22,6 +22,7 @@
 #include "wifi_dnkk.h"
 #define TAG "OTA_D"
 #define OTA_URL_MAX_LENGTH 2047
+#define OTA_HTTP_TX_BUFFER_SIZE 4096
 
 atomic_bool is_ota_running = false;
 static QueueHandle_t ota_requests;
@@ -118,6 +119,8 @@ static esp_err_t check_and_update_firmware(const char *url)
         .url = url,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .event_handler = http_event_handler,
+        // The request line includes the full presigned URL path and query.
+        .buffer_size_tx = OTA_HTTP_TX_BUFFER_SIZE,
         .timeout_ms = 10000,
         .keep_alive_enable = true,
     };
